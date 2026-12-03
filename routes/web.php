@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\BugReportController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\TesterCallController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -18,6 +19,10 @@ Route::middleware('auth')->group(function () {
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 
     Route::resource('bug-reports', BugReportController::class)->only([
+        'index', 'create', 'store', 'show', 'update',
+    ]);
+
+    Route::resource('tester-calls', TesterCallController::class)->only([
         'index', 'create', 'store', 'show', 'update',
     ]);
 });
