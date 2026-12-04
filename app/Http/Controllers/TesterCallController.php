@@ -25,18 +25,18 @@ class TesterCallController extends Controller
     {
         $validated = $request->validate([
             'title' => ['required', 'string', 'max:255'],
-            'target_version' => ['nullable', 'string', 'max:100'],
+            'game_version' => ['nullable', 'string', 'max:100'],
             'platform' => ['required', 'string', 'max:100'],
-            'max_testers' => ['required', 'integer', 'min:1', 'max:1000'],
+            'slots' => ['required', 'integer', 'min:1', 'max:1000'],
             'description' => ['required', 'string'],
         ]);
 
         TesterCall::create([
             'user_id' => $request->user()->id,
             'title' => $validated['title'],
-            'target_version' => $validated['target_version'] ?? null,
+            'game_version' => $validated['game_version'] ?? null,
             'platform' => $validated['platform'],
-            'max_testers' => $validated['max_testers'],
+            'slots' => $validated['slots'],
             'status' => 'open',
             'description' => $validated['description'],
         ]);
@@ -51,16 +51,50 @@ class TesterCallController extends Controller
         return view('tester-calls.show', compact('testerCall'));
     }
 
-    public function update(Request $request, TesterCall $testerCall): RedirectResponse
+    public function edit(Request $request, TesterCall $testerCall): View
     {
+        abort_unless($testerCall->user_id === $request->user()->id, 403);
+
+        return view('tester-calls.edit', compact('testerCall'));
+    }
+
+public function update(Request $request, TesterCall $testerCall): RedirectResponse
+    {
+        abort_unless($testerCall->user_id === $request->user()->id, 403);
+
+        // 募集状況変更のみの送信か、編集フォームからの送信かでバリデーションを分ける
+        if ($request->has('status') && !$request->has('title')) {
+            $validated = $request->validate([
+                'status' => ['required', 'in:open,closed'],
+            ]);
+
+            $testerCall->update([
+                'status' => $validated['status'],
+            ]);
+
+            return redirect()->route('tester-calls.show', $testerCall)->with('status', '募集状況を更新しました。');
+        }
+
         $validated = $request->validate([
+            'title' => ['required', 'string', 'max:255'],
+            'target_version' => ['nullable', 'string', 'max:100'],
+            'platform' => ['required', 'string', 'max:100'],
+            'max_testers' => ['required', 'integer', 'min:1', 'max:1000'],
             'status' => ['required', 'in:open,closed'],
+            'description' => ['required', 'string'],
         ]);
 
-        $testerCall->update([
-            'status' => $validated['status'],
-        ]);
+        $testerCall->update($validated);
 
-        return redirect()->route('tester-calls.show', $testerCall)->with('status', '募集状況を更新しました。');
+        return redirect()->route('tester-calls.show', $testerCall)->with('status', 'テスター募集を更新しました。');
+    }
+
+    public function destroy(Request $request, TesterCall $testerCall): RedirectResponse
+    {
+        abort_unless($testerCall->user_id === $request->user()->id, 403);
+
+        $testerCall->delete();
+
+        return redirect()->route('tester-calls.index')->with('status', 'テスター募集を削除しました。');
     }
 }

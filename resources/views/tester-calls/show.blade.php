@@ -47,6 +47,22 @@
                         更新
                     </button>
                 </form>
+
+                @if ($testerCall->user_id === Auth::id())
+                    <div class="pt-4 border-t flex items-center gap-4">
+                        <a href="{{ route('tester-calls.edit', $testerCall) }}" class="px-4 py-2 bg-gray-800 text-white rounded-md text-sm hover:bg-gray-700">
+                            編集する
+                        </a>
+
+                        <form method="POST" action="{{ route('tester-calls.destroy', $testerCall) }}" onsubmit="return confirm('このテスター募集を削除しますか？');">
+                            @csrf
+                            @method('DELETE')
+                            <button type="submit" class="px-4 py-2 bg-red-600 text-white rounded-md text-sm hover:bg-red-500">
+                                削除する
+                            </button>
+                        </form>
+                    </div>
+                @endif
             </div>
         </div>
     </div>
