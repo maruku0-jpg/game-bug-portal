@@ -1,66 +1,33 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# 自作ゲーム「モモ注意報!~狙って撃ち抜け~」バグ報告＆テスター募集ポータル
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+## 1. アプリ概要と制作背景（なぜこれを作ったか）
+- **対象ゲーム・制作背景**：東京ゲームショウの出展に向けて制作している自作ゲーム『モモ注意報!~狙って撃ち抜け~』を、会場で多くの人にストレスなく遊んで楽しんでもらうため、テストプレイ時の不具合報告やテスター募集を一元管理できる専用ポータルを作成しました。
+- **主な機能**：バグ報告およびテスター募集の投稿・一覧・詳細・編集・削除、投稿者本人以外の編集・削除制限（403エラー）、バグ報告投稿時のMailable自動メール通知（`BugReportCreatedMail`）、ダッシュボードでの件数集計
+- **使用技術**：PHP 8.x / Laravel 12 / Blade / Laravel Breeze / Mailpit / Git & GitHub
 
-## About Laravel
+## 2. データベース設計（1対多リレーションと制約の意図）
+- **テーブル・モデル構成**：
+  - `users`（親・1側）：`id` (PK), `name`, `email`, `password` 等（`hasMany` で `BugReport` / `TesterCall` と関連付け）
+  - `bug_reports`（子・多側）：`id` (PK), `user_id` (FK), `title`, `game_version`, `severity`, `status`, `steps_to_reproduce`, `description` 等（`belongsTo(User::class)`）
+  - `tester_calls`（子・多側）：`id` (PK), `user_id` (FK), `title`, `target_version`, `platform`, `max_testers`, `status`, `description` 等（`belongsTo(User::class)`）
+- **設計の工夫**：
+  - ユーザー（1側）と各投稿データ（多側）を外部キー `user_id` とリレーション（`hasMany` / `belongsTo`）で紐づけることで、投稿者情報を重複保存せず正規化しました。また、誰が作成したデータかを確実に判定できるため、投稿者本人以外の編集・削除を `abort_unless($bugReport->user_id === $request->user()->id, 403)` で安全に制御しています。
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## 3. セキュリティ対策の実装箇所（3大脆弱性への防御）
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+| 脆弱性 | 防御の仕組み（なぜ防げるか） | 実装したファイル名・該当箇所 |
+| :--- | :--- | :--- |
+| **XSS** | Bladeの `{{ }}` による自動HTMLエスケープで `<script>` タグ等を無害化（`{!! !!}` は不使用） | `resources/views/bug-reports/`、`resources/views/tester-calls/`、`resources/views/emails/bug-report-created.blade.php` 等 |
+| **CSRF** | 全フォームに `@csrf` トークンを配置し、正規画面からの送信かをリクエストごとに検証 | `resources/views/bug-reports/`、`resources/views/tester-calls/`、`resources/views/layouts/navigation.blade.php` 等の各 `<form>` |
+| **マスアサインメント** | Model側で `protected $fillable`（ホワイトリスト）を定義し、想定外カラムの意図しない代入を防止 | `app/Models/BugReport.php`、`app/Models/TesterCall.php`、`app/Models/User.php` |
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+## 4. 認証（Auth）・メール通知・集計の活用ポイント
+- **アクセス制御**：認証ルートおよびバグ報告・テスター募集の管理・投稿ルートをミドルウェアで保護し、編集・削除時は投稿者本人かを確認して未許可アクセスを `403` で遮断。
+- **メール通知**：`BugReportCreatedMail`（Mailableクラス）を作成し、`Content(text: 'emails.bug-report-created')` を用いて新規バグ報告時に管理者宛てへテキストメールを送信。
+- **データ集計**：ダッシュボード画面（`resources/views/dashboard.blade.php` 等）でバグ報告やテスター募集の総件数や状態別件数を集計して表示。
 
-## Learning Laravel
-
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
-
-You may also try the [Laravel Bootcamp](https://bootcamp.laravel.com), where you will be guided through building a modern Laravel application from scratch.
-
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-## Laravel Sponsors
-
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
-
-### Premium Partners
-
-- **[Vehikl](https://vehikl.com/)**
-- **[Tighten Co.](https://tighten.co)**
-- **[WebReinvent](https://webreinvent.com/)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel/)**
-- **[Cyber-Duck](https://cyber-duck.co.uk)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Jump24](https://jump24.co.uk)**
-- **[Redberry](https://redberry.international/laravel/)**
-- **[Active Logic](https://activelogic.com)**
-- **[byte5](https://byte5.de)**
-- **[OP.GG](https://op.gg)**
-
-## Contributing
-
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
-
-## Code of Conduct
-
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
-
-## Security Vulnerabilities
-
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
-
-## License
-
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+## 5. AI活用（ハーネス＆ループ）における検証・修正ログ
+- **AIに与えた制約（ハーネス）**：Laravel 12 の仕様に合わせた実装、全Modelへの `protected $fillable` 定義、Bladeでの `{{ }}` 徹底と `@csrf` 記述、投稿者本人以外の編集・削除制限などを指定。
+- **AIの出力を自分の目で発見・修正した箇所（ループ）**：
+  - 実装したコードとリレーション構成を自分の目で点検し、`User` モデルへの `hasMany` リレーション追加や、ステータス更新と通常編集のバリデーション分岐、メール送信時の `load('user')` 呼び出しを確認・整備しました。
+  - 実際にブラウザからテスト投稿を行って通知メール送信とダッシュボード件数更新の動作を検証し、さらにVS Codeの全体検索で `{!! !!}` の不使用と全フォームへの `@csrf` 配置、および `.env` / `vendor` がGit管理から除外されていることを自分の目で確認しました。
