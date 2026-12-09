@@ -21,22 +21,22 @@ class TesterCallController extends Controller
         return view('tester-calls.create');
     }
 
-    public function store(Request $request): RedirectResponse
+public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
             'title' => ['required', 'string', 'max:255'],
-            'game_version' => ['nullable', 'string', 'max:100'],
+            'target_version' => ['nullable', 'string', 'max:100'],
             'platform' => ['required', 'string', 'max:100'],
-            'slots' => ['required', 'integer', 'min:1', 'max:1000'],
+            'max_testers' => ['required', 'integer', 'min:1', 'max:1000'],
             'description' => ['required', 'string'],
         ]);
 
         TesterCall::create([
             'user_id' => $request->user()->id,
             'title' => $validated['title'],
-            'game_version' => $validated['game_version'] ?? null,
+            'target_version' => $validated['target_version'] ?? null,
             'platform' => $validated['platform'],
-            'slots' => $validated['slots'],
+            'max_testers' => $validated['max_testers'],
             'status' => 'open',
             'description' => $validated['description'],
         ]);
